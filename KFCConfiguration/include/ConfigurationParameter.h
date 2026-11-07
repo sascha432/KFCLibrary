@@ -9,6 +9,7 @@
 #include <PrintString.h>
 #include <type_traits>
 #include <algorithm>
+#include <utility>
 #include <stl_ext/type_traits.h>
 
 #include "ConfigurationHelper.h"
@@ -181,6 +182,10 @@ public:
 
     ConfigurationParameter(const ConfigurationParameter &) = delete;
     ConfigurationParameter &operator=(const ConfigurationParameter &) = delete;
+
+    // the parameter list (a std::vector) moves the parameters when it grows: the data stays where it is,
+    // the moved-from parameter has nothing left to free
+    ConfigurationParameter(ConfigurationParameter &&move) noexcept : _param(std::exchange(move._param, ParameterInfo())) {}
 
     ConfigurationParameter(const ParameterInfo &param) : _param(param) {}
 

@@ -7,9 +7,6 @@
 #include <Arduino_compat.h>
 #include "Event.h"
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 namespace Event {
 
     static constexpr uint32_t kMaxRuntimeLimit = 250;                       // milliseconds, per main loop(). hard limit
@@ -134,5 +131,3 @@ namespace Event {
 #endif
 
 #include "Scheduler.hpp"
-
-#pragma GCC pop_options

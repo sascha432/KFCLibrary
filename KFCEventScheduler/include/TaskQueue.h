@@ -29,9 +29,6 @@
 #    include <debug_helper_disable.h>
 #endif
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 //
 // TaskQueue
 //
@@ -150,5 +147,3 @@ private:
         size_t _peak;
     #endif
 };
-
-#pragma GCC pop_options

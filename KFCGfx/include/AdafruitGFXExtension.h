@@ -4,11 +4,13 @@
 
 #pragma once
 
-#pragma GCC push_options
-#pragma GCC optimize ("O3")
-
 #include <Arduino_compat.h>
 #include "Adafruit_GFX.h"
+
+// the drawing code only, not the headers above (Arduino_compat.h was compiled with -O3 if this
+// header included it first)
+#pragma GCC push_options
+#pragma GCC optimize ("O3")
 
 //
 // this class can extends any class that is derived from Adafruit_GFX

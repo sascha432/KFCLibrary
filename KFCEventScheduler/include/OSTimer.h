@@ -72,9 +72,6 @@ inline void ___DBG_printEtsTimer_E(const ETSTimerEx &timer, const String &msg)
 
 #endif
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #if ESP32
 
     #include <esp_timer.h>
@@ -239,7 +236,5 @@ protected:
     ETSTimerEx _etsTimer;
     SemaphoreMutex _lock;
 };
-
-#pragma GCC pop_options
 
 #include "OSTimer.hpp"

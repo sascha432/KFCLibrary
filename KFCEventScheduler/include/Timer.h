@@ -14,9 +14,6 @@
 #    include <debug_helper_disable.h>
 #endif
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 namespace Event {
 
     class Scheduler;
@@ -92,25 +89,13 @@ namespace Event {
         }
     }
 
-    inline bool Timer::remove()
-    {
-        __LDBG_printf("_managedTimer=%u", (bool)_managedTimer);
-        if (_managedTimer) {
-            return _managedTimer.remove();
-            // return __Scheduler._removeTimer(_managedTimer.get());
-        }
-        return false;
-    }
+    // Timer::remove(), ~Timer() and Timer::add(const char *name, int64_t, ...) are in Scheduler.cpp,
+    // each inlined copy was ~200 byte
 
     inline Timer &Timer::operator=(CallbackTimerPtr callbackTimer)
     {
         _managedTimer = ManagedCallbackTimer(callbackTimer, this);
         return *this;
-    }
-
-    inline Timer::~Timer()
-    {
-        remove();
     }
 
     inline void Timer::add(const char *name, milliseconds interval, RepeatType repeat, Callback callback, PriorityType priority)
@@ -153,5 +138,3 @@ namespace Event {
 #if DEBUG_EVENT_SCHEDULER
 #    include <debug_helper_disable.h>
 #endif
-
-#pragma GCC pop_options

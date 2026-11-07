@@ -4,9 +4,6 @@
 
 #pragma once
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #if ESP32
 
 #include "OSTimer_esp32.hpp"
@@ -135,6 +132,3 @@ inline SemaphoreMutex &OSTimer::getLock()
 {
     return _lock;
 }
-
-
-#pragma GCC pop_options

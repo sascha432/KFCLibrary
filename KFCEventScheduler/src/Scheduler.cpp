@@ -34,6 +34,78 @@ Event::Scheduler __Scheduler;
 
 using namespace Event;
 
+// Timer and ManagedCallbackTimer methods that are not inline: they hold the asserts of the managed
+// timer and were copied into every Timer::add() and ~Timer() of the firmware
+
+void Timer::add(const char *name, int64_t intervalMillis, RepeatType repeat, Callback callback, PriorityType priority)
+{
+    if (*this) {
+        _managedTimer->rearm(intervalMillis, repeat, callback);
+    }
+    else {
+        auto callbackTimer = __Scheduler._add(name, intervalMillis, repeat, callback, priority);
+        _managedTimer = ManagedCallbackTimer(callbackTimer, this);
+    }
+}
+
+bool Timer::remove()
+{
+    __LDBG_printf("_managedTimer=%u", (bool)_managedTimer);
+    if (_managedTimer) {
+        return _managedTimer.remove();
+    }
+    return false;
+}
+
+Timer::~Timer()
+{
+    remove();
+}
+
+void ManagedCallbackTimer::clear()
+{
+    __LDBG_printf("_callbackTimer=%p _timer=%p _managedTimer=%p this=%p _managedTimer._callbackTimer=%p",
+        _callbackTimer,
+        _callbackTimer ? _callbackTimer->_timer : nullptr,
+        _callbackTimer && _callbackTimer->_timer ? &_callbackTimer->_timer->_managedTimer : nullptr,
+        this,
+        _callbackTimer && _callbackTimer->_timer ? _callbackTimer->_timer->_managedTimer._callbackTimer : nullptr
+    );
+    if (_callbackTimer && _callbackTimer->_timer) {
+        __DBG_assertf(_callbackTimer->_timer->_managedTimer._callbackTimer == nullptr || _callbackTimer->_timer->_managedTimer._callbackTimer == _callbackTimer, "_managedTimer._callbackTimer=%p points to a different _callbackTimer=%p", _callbackTimer->_timer->_managedTimer._callbackTimer, _callbackTimer);
+    }
+    if (_callbackTimer) {
+        _callbackTimer->_timer = nullptr;
+        _callbackTimer = nullptr;
+    }
+}
+
+bool ManagedCallbackTimer::remove()
+{
+    __LDBG_printf("_callbackTimer=%p _timer=%p _managedTimer=%d _managedTimer._callbackTimer=%p",
+        _callbackTimer,
+        _callbackTimer ? _callbackTimer->_timer : nullptr,
+        _callbackTimer && _callbackTimer->_timer ? (int)(bool)_callbackTimer->_timer->_managedTimer : -1,
+        _callbackTimer && _callbackTimer->_timer ? _callbackTimer->_timer->_managedTimer._callbackTimer : nullptr
+    );
+    if (!_callbackTimer || !_callbackTimer->_timer) {
+        return false;
+    }
+    bool result;
+    if (_callbackTimer->_insideCallback) {
+        // disarm inside callbacks, the timer will be removed automatically
+        _callbackTimer->disarm();
+        result = true;
+    }
+    else {
+        result = __Scheduler._removeTimer(_callbackTimer);
+        // remove timer after calling _removeTimer
+        // the managed timer has been cleared during removal
+        _callbackTimer = nullptr;
+    }
+    return result;
+}
+
 /**
  *
  * class EventScheduler

@@ -6,9 +6,6 @@
 
 #include <Arduino_compat.h>
 
-#pragma GCC push_options
-#pragma GCC optimize ("O3")
-
 // it is recommended to use PRINTHTMLENTITIES_* for supported entities
 
 #define HTML_TAG_S  "\x01"
@@ -203,5 +200,3 @@ inline int8_t PrintHtmlEntities::__getKeyIndex_P(char find, PGM_P keys)
 #endif
     return -1;
 }
-
-#pragma GCC pop_options

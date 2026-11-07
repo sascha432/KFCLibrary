@@ -7,6 +7,7 @@
 #include <Arduino_compat.h>
 #include <PrintString.h>
 #include <StreamWrapper.h>
+#include <new>
 #include "debug_helper.h"
 
 #if ESP8266
@@ -171,6 +172,107 @@ bool DebugContext::reportAssert(const DebugContext &ctx, const __FlashStringHelp
 #else
     const char ___debugPrefix[] PROGMEM = "DBG: ";
 #endif
+
+// the functions behind __DBG_print*(), debug_printf*() and __DBG_assert*(), see debug_helper.h
+
+int ___debug_prefix_at(const char *file, int line, const char *function)
+{
+    #if DEBUG_INCLUDE_SOURCE_INFO
+        int len = DEBUG_OUTPUT.printf_P(___debugPrefix, millis(), file, line, ESP.getFreeHeap(), can_yield(), function);
+        #if ESP32 && defined(CONFIG_HEAP_POISONING_COMPREHENSIVE)
+            len += heap_caps_check_integrity_all(true);
+        #endif
+        return len;
+    #else
+        return DEBUG_OUTPUT.print(FPSTR(___debugPrefix));
+    #endif
+}
+
+// same as Print::printf()/printf_P(), which have no va_list variant
+static int ___debug_vprintf(bool progmem, const char *format, va_list arg)
+{
+    char temp[64];
+    char *buffer = temp;
+    va_list copy;
+    va_copy(copy, arg);
+    int len = progmem ? vsnprintf_P(temp, sizeof(temp), format, copy) : vsnprintf(temp, sizeof(temp), format, copy);
+    va_end(copy);
+    if (len <= 0) {
+        return 0;
+    }
+    if (static_cast<size_t>(len) > sizeof(temp) - 1) {
+        buffer = new (std::nothrow) char[len + 1];
+        if (!buffer) {
+            return 0;
+        }
+        if (progmem) {
+            vsnprintf_P(buffer, len + 1, format, arg);
+        }
+        else {
+            vsnprintf(buffer, len + 1, format, arg);
+        }
+    }
+    len = DEBUG_OUTPUT.write(reinterpret_cast<const uint8_t *>(buffer), len);
+    if (buffer != temp) {
+        delete[] buffer;
+    }
+    return len;
+}
+
+// the return value is the number of bytes written + 1, as the previous inline version did
+int ___debug_print_at(const char *file, int line, const char *function, const __FlashStringHelper *message)
+{
+    int len = ___debug_prefix_at(file, line, function);
+    len += DEBUG_OUTPUT.print(message);
+    DEBUG_OUTPUT.flush();
+    return len + 1;
+}
+
+int ___debug_printf_at(const char *file, int line, const char *function, const char *format, ...)
+{
+    int len = ___debug_prefix_at(file, line, function);
+    va_list arg;
+    va_start(arg, format);
+    len += ___debug_vprintf(false, format, arg);
+    va_end(arg);
+    DEBUG_OUTPUT.flush();
+    return len + 1;
+}
+
+int ___debug_printf_P_at(const char *file, int line, const char *function, PGM_P format, ...)
+{
+    int len = ___debug_prefix_at(file, line, function);
+    va_list arg;
+    va_start(arg, format);
+    len += ___debug_vprintf(true, format, arg);
+    va_end(arg);
+    DEBUG_OUTPUT.flush();
+    return len + 1;
+}
+
+bool ___debug_assert_at(const char *file, int line, const char *function, const __FlashStringHelper *condition)
+{
+    ___debug_prefix_at(file, line, function);
+    DEBUG_OUTPUT.printf_P(PSTR(_VT100(bold_red) "assert( %s) FAILED" _VT100(reset) __DBG_newline), reinterpret_cast<PGM_P>(condition));
+    DEBUG_OUTPUT.flush();
+    return DebugContext::reportAssert(DebugContext(file, line, function), condition);
+}
+
+bool ___debug_assertf_at(const char *file, int line, const char *function, const __FlashStringHelper *condition, PGM_P format, ...)
+{
+    // the condition line stays red until the end of the message, as the previous inline version did
+    ___debug_prefix_at(file, line, function);
+    DEBUG_OUTPUT.printf_P(PSTR(_VT100(bold_red) "assert( %s) FAILED" __DBG_newline), reinterpret_cast<PGM_P>(condition));
+    DEBUG_OUTPUT.flush();
+    ___debug_prefix_at(file, line, function);
+    va_list arg;
+    va_start(arg, format);
+    ___debug_vprintf(true, format, arg);
+    va_end(arg);
+    DEBUG_OUTPUT.print(F(_VT100(reset) __DBG_newline));
+    DEBUG_OUTPUT.flush();
+    return DebugContext::reportAssert(DebugContext(file, line, function), condition);
+}
 
 void DebugContext::prefix() const
 {

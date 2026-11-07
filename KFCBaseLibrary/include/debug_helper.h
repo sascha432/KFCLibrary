@@ -29,7 +29,26 @@ constexpr const char *debug_helper_basename(const char *path) noexcept
     return base;
 }
 
-#define __BASENAME_FILE__                                   debug_helper_basename(__FILE__)
+// offset of the file name in the path, the last '/' or '\'
+constexpr size_t debug_helper_basename_offset(const char *path) noexcept
+{
+    size_t offset = 0;
+    for (size_t i = 0; path[i]; i++) {
+        if (path[i] == '/' || path[i] == '\\') {
+            offset = i + 1;
+        }
+    }
+    return offset;
+}
+
+#if defined(ESP8266)
+// The file name in PROGMEM: debug_helper_basename(__FILE__) leaves a string literal in .rodata, which
+// is DRAM on the ESP8266 (~1.3 KB for all files). The offset is a compile time constant and GCC only
+// stores the file name of the PSTR(). Print it with "%s" (printf_P), it is not a RAM string.
+#   define __BASENAME_FILE__                                (__extension__({ static constexpr size_t __basename_offset = debug_helper_basename_offset(__FILE__); PSTR(__FILE__) + __basename_offset; }))
+#else
+#   define __BASENAME_FILE__                                debug_helper_basename(__FILE__)
+#endif
 
 // prints the source position and invokes panic()
 extern int ___debug_panic_at(const char *filename, int line, const char *function);
@@ -124,16 +143,32 @@ inline _Ta *__validatePointer(const _Ta *ptr, ValidatePointerType type, const ch
 
 #define __DBG_newline                                       "\n"
 
+// the debug prints and asserts call one function each (debug_helper.cpp) that prints the prefix, the
+// message and flushes the output - inlined at every call site it was ~75 byte per print and ~230 byte
+// per assert. The arguments are only evaluated if the debug output is active
+#if DEBUG_INCLUDE_SOURCE_INFO
+#   define ___DEBUG_PRINT_POS                               __BASENAME_FILE__, __LINE__, __DEBUG_FUNCTION__
+#else
+#   define ___DEBUG_PRINT_POS                               nullptr, 0, nullptr
+#endif
+
+int ___debug_prefix_at(const char *file, int line, const char *function);
+int ___debug_print_at(const char *file, int line, const char *function, const __FlashStringHelper *message);
+int ___debug_printf_at(const char *file, int line, const char *function, const char *format, ...) __attribute__((format(printf, 4, 5)));
+int ___debug_printf_P_at(const char *file, int line, const char *function, PGM_P format, ...) __attribute__((format(printf, 4, 5)));
+bool ___debug_assert_at(const char *file, int line, const char *function, const __FlashStringHelper *condition);
+bool ___debug_assertf_at(const char *file, int line, const char *function, const __FlashStringHelper *condition, PGM_P format, ...) __attribute__((format(printf, 5, 6)));
+
 // regular debug functions
-#define __DBG_print(arg)                                    debug_print(F(arg __DBG_newline))
+#define __DBG_print(arg)                                    (isDebugContextActive() ? ___debug_print_at(___DEBUG_PRINT_POS, F(arg __DBG_newline)) : 0)
 #define __DBG_printf(fmt, ...)                              debug_printf(PSTR(fmt __DBG_newline), ##__VA_ARGS__)
 #define __DBG_printf_E(fmt, ...)                            debug_printf(PSTR(_VT100(bold_red) fmt _VT100(reset) __DBG_newline), ##__VA_ARGS__)
 #define __DBG_printf_W(fmt, ...)                            debug_printf(PSTR(_VT100(yellow) fmt _VT100(reset) __DBG_newline), ##__VA_ARGS__)
 #define __DBG_printf_N(fmt, ...)                            debug_printf(PSTR(_VT100(bold_green) fmt _VT100(reset) __DBG_newline), ##__VA_ARGS__)
-#define __DBG_println()                                     debug_print(F(__DBG_newline))
+#define __DBG_println()                                     (isDebugContextActive() ? ___debug_print_at(___DEBUG_PRINT_POS, F(__DBG_newline)) : 0)
 #define __DBG_panic(fmt, ...)                               (DEBUG_OUTPUT.printf_P(PSTR(_VT100(bold_red) fmt _VT100(reset) __DBG_newline), ##__VA_ARGS__) && __DBG_panic_at())
-#define __DBG_assert(cond)                                  (!(cond) ? (__DBG_print(_VT100(bold_red) "assert( " _STRINGIFY(cond) ") FAILED" _VT100(reset)) && DebugContext::reportAssert(DebugContext_ctor(), F(_STRINGIFY(cond)))) : false)
-#define __DBG_assertf(cond, fmt, ...)                 (!(cond) ? (__DBG_print(_VT100(bold_red) "assert( " _STRINGIFY(cond) ") FAILED") && __DBG_printf(fmt _VT100(reset), ##__VA_ARGS__) && DebugContext::reportAssert(DebugContext_ctor(), F(_STRINGIFY(cond)))) : false)
+#define __DBG_assert(cond)                                  (!(cond) ? (isDebugContextActive() && ___debug_assert_at(___DEBUG_PRINT_POS, F(_STRINGIFY(cond)))) : false)
+#define __DBG_assertf(cond, fmt, ...)                       (!(cond) ? (isDebugContextActive() && ___debug_assertf_at(___DEBUG_PRINT_POS, F(_STRINGIFY(cond)), PSTR(fmt), ##__VA_ARGS__)) : false)
 #define __DBG_assert_panic(cond, fmt, ...)                  (__DBG_assert(cond) ? __DBG_panic(fmt, ##__VA_ARGS__) : false)
 #define __DBG_print_result(result)                          debug_print_result(result)
 #define __DBG_printf_result(result, fmt, ...)               debug_printf_result(result, PSTR(fmt __DBG_newline), ##__VA_ARGS__)
@@ -232,7 +267,11 @@ inline _Ta *__validatePointer(const _Ta *ptr, ValidatePointerType type, const ch
 #   define                                                  __debug_prefix(stream, file, line) stream.print(FPSTR(___debugPrefix))
 #endif
 #define debug_prefix()                                      debug_prefix_args(__BASENAME_FILE__, __LINE__)
-#define debug_prefix_args(file, line)                       __debug_prefix(DEBUG_OUTPUT, file, line)
+#if DEBUG_INCLUDE_SOURCE_INFO
+#   define debug_prefix_args(file, line)                    ___debug_prefix_at(file, line, __DEBUG_FUNCTION__)
+#else
+#   define debug_prefix_args(file, line)                    ___debug_prefix_at(nullptr, 0, nullptr)
+#endif
 
 
 static inline int DEBUG_OUTPUT_flush() {
@@ -247,8 +286,8 @@ static inline int DEBUG_OUTPUT_flush() {
 // debug_print* macros return 0 if debugging is disabled or >=1, basically the length of the data that was sent + 1
 #define debug_print(msg)                                    (isDebugContextActive() ? (debug_prefix() + DEBUG_OUTPUT.print(msg) + DEBUG_OUTPUT_flush()) : 0)
 #define debug_println(...)                                  (isDebugContextActive() ? (debug_prefix() + DEBUG_OUTPUT.println(__VA_ARGS__) + DEBUG_OUTPUT_flush()) : 0)
-#define debug_printf(fmt, ...)                              (isDebugContextActive() ? (debug_prefix() + DEBUG_OUTPUT.printf(fmt, ##__VA_ARGS__) + DEBUG_OUTPUT_flush()) : 0)
-#define debug_printf_P(fmt, ...)                            (isDebugContextActive() ? (debug_prefix() + DEBUG_OUTPUT.printf_P(fmt, ##__VA_ARGS__) + DEBUG_OUTPUT_flush()) : 0)
+#define debug_printf(fmt, ...)                              (isDebugContextActive() ? ___debug_printf_at(___DEBUG_PRINT_POS, fmt, ##__VA_ARGS__) : 0)
+#define debug_printf_P(fmt, ...)                            (isDebugContextActive() ? ___debug_printf_P_at(___DEBUG_PRINT_POS, fmt, ##__VA_ARGS__) : 0)
 
 // Print::println(result) must be possible
 #define debug_print_result(result)                          DebugContext_ctor().printResult(result)

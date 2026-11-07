@@ -8,9 +8,6 @@
 
 #include <Arduino_compat.h>
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #if ESP8266
 
 #include "OSTimer.h"
@@ -247,5 +244,3 @@ inline void ICACHE_FLASH_ATTR ETSTimerEx::_EtsTimerLockedCallback(OSTimer *timer
 }
 
 #endif
-
-#pragma GCC pop_options

@@ -13,9 +13,6 @@
 #    include <debug_helper_disable.h>
 #endif
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 namespace Event {
 
     class Timer;
@@ -103,5 +100,3 @@ namespace Event {
 #if DEBUG_EVENT_SCHEDULER
 #include <debug_helper_disable.h>
 #endif
-
-#pragma GCC pop_options

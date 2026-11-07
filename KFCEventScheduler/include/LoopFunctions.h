@@ -21,9 +21,6 @@
 #include <functional>
 #include <vector>
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #if defined(ESP32)
 bool IRAM_ATTR schedule_function(const std::function<void(void)> &fn);
 void run_scheduled_functions();
@@ -127,28 +124,17 @@ public:
         add(callbackPtr, callbackPtr LOOP_FUNCTIONS_DEBUG_ARGS_PASS);
     }
 
-    inline __attribute__((__always_inline__))
-    static void remove(CallbackPtr callbackPtr) {
-        auto iterator = std::find(_functions.begin(), _functions.end(), callbackPtr);
-        if (iterator != _functions.end()) {
-            iterator->deleteCallback = true;
-        }
-    }
+    // add(), remove(), size() and empty() are in LoopFunctions.cpp, the std::find() of each caller
+    // was a separate copy
+    static void remove(CallbackPtr callbackPtr);
 
     inline __attribute__((__always_inline__))
     static void remove(CallbackId id) {
         remove(static_cast<CallbackPtr>(id));
     }
 
-    inline __attribute__((__always_inline__))
-    static size_t size() {
-        return std::count_if(_functions.begin(), _functions.end(), [](const Entry &entry) { return entry.deleteCallback == false; });
-    }
-
-    inline __attribute__((__always_inline__))
-    static bool empty() {
-        return _functions.empty() || (std::find_if(_functions.begin(), _functions.end(), [](const Entry &entry) { return entry.deleteCallback == false; }) == _functions.end());
-    }
+    static size_t size();
+    static bool empty();
 
     inline __attribute__((__always_inline__))
     static FunctionsVector &getVector() {
@@ -163,20 +149,6 @@ public:
 private:
     static FunctionsVector _functions;
 };
-
-inline void LoopFunctions::add(Callback callback, CallbackPtr callbackPtr LOOP_FUNCTIONS_DEBUG_ARGS)
-{
-    auto iterator = std::find(_functions.begin(), _functions.end(), callbackPtr);
-    if (iterator == _functions.end()) {
-        _functions.emplace_back(callback, callbackPtr, false);
-        #if DEBUG_LOOP_FUNCTIONS
-            _functions.back()._source = source;
-            _functions.back()._line = line;
-        #endif
-        return;
-    }
-    iterator->deleteCallback = false;
-}
 
 #if ESP32
 
@@ -196,5 +168,3 @@ inline void run_scheduled_functions()
 #endif
 
 #include <debug_helper_disable.h>
-
-#pragma GCC pop_options

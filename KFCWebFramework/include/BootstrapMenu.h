@@ -6,6 +6,7 @@
 
 #include <Arduino_compat.h>
 #include <vector>
+#include <stl_ext/memory.h>
 #include <PrintArgs.h>
 #include <StaticString.h>
 #include <MicrosTimer.h>
@@ -170,8 +171,9 @@ public:
     }
 
     // gives back the capacity the item list kept from growing, once the menu is complete
+    // (std::vector::shrink_to_fit() does nothing on the ESP8266, see stdex::shrink_to_fit())
     void shrinkToFit() {
-        _items.shrink_to_fit();
+        stdex::shrink_to_fit(_items);
     }
 
     MenuItem addMenu(StaticString &&label, menu_item_id_t afterId = menu_item_id_t()) {

@@ -10,6 +10,7 @@
 #endif
 #include "DumpBinary.h"
 #include "misc.h"
+#include <stl_ext/memory.h>
 
 #include "Configuration.h"
 #include "ConfigurationHelper.h"
@@ -812,8 +813,11 @@ bool Configuration::_readParams()
             return false;
         }
 
-        // copy parameter headers
+        // copy parameter headers, the vector gets the capacity for the stored ones only (a new parameter
+        // added by a write may have doubled it, the write reads the parameters again)
         _params.clear();
+        stdex::shrink_to_fit(_params);
+        _params.reserve(params.size());
         for(auto pHeader: params) {
             ParameterInfo param;
             param._header = pHeader;

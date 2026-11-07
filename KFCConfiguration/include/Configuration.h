@@ -198,8 +198,10 @@ public:
     using size_type = ConfigurationHelper::size_type;
     using Header = ConfigurationHelper::Header;
 
-    // iterators must not change when the list is modified
-    using ParameterList = std::list<ConfigurationParameter>;
+    // Parameters are only added with emplace_back() (reading the stored ones, a new parameter) and removed
+    // with clear(); no reference or iterator is kept across that. A vector costs 8 byte per parameter, a
+    // std::list node took 24 byte of heap on the ESP8266 (umm_malloc block of 8 byte + header)
+    using ParameterList = std::vector<ConfigurationParameter>;
 
     // static constexpr size_t ParameterListChunkSize = ParameterList::chunk_element_count * 8 + sizeof(uint32_t); ; //ParameterList::chunk_size;
 

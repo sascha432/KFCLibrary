@@ -8,9 +8,6 @@
 #include <stl_ext/type_traits.h>
 #include <stl_ext/non_std.h>
 
-#pragma GCC push_options
-#pragma GCC optimize ("O3")
-
 #ifndef DEBUG_BUFFER
 #    define DEBUG_BUFFER (0 || defined(DEBUG_ALL))
 #endif
@@ -507,5 +504,3 @@ protected:
 #if DEBUG_BUFFER
 #include "debug_helper_disable.h"
 #endif
-
-#pragma GCC pop_options

@@ -6,9 +6,6 @@
 
 #include "Buffer.h"
 
-#pragma GCC push_options
-#pragma GCC optimize ("O3")
-
 class PrintBuffer : public Buffer, public Print {
 public:
     PrintBuffer(size_t size = 0);
@@ -42,5 +39,3 @@ inline size_t PrintBuffer::write(char *buffer, size_t size)
 {
     return Buffer::write(reinterpret_cast<uint8_t *>(buffer), size);
 }
-
-#pragma GCC pop_options

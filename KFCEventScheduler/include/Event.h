@@ -9,9 +9,6 @@
 #include <time.h>
 #include <Mutex.h>
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #ifndef DEBUG_OSTIMER
 #    define DEBUG_OSTIMER (0 || defined(DEBUG_ALL))
 #endif
@@ -240,5 +237,3 @@ namespace Event {
 
 #pragma pop_macro("HIGH")
 #pragma pop_macro("LOW")
-
-#pragma GCC pop_options

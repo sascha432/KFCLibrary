@@ -6,9 +6,6 @@
 
 #pragma once
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #if ESP32
 
 #include <esp_timer.h>
@@ -202,5 +199,3 @@ inline void ETSTimerEx::end()
 }
 
 #endif
-
-#pragma GCC pop_options

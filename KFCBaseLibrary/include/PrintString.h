@@ -10,9 +10,6 @@
 
 #include <Arduino_compat.h>
 
-#pragma GCC push_options
-#pragma GCC optimize("O3")
-
 #ifndef WSTRING_HAVE_SETLEN
 #    define WSTRING_HAVE_SETLEN 1
 #endif
@@ -258,5 +255,3 @@ PrintString &PrintString::operator+=(long long value)
     print(value);
     return *this;
 }
-
-#pragma GCC pop_options
