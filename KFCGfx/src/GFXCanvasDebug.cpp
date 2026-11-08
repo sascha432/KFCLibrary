@@ -11,7 +11,6 @@
 #endif
 #include "GFXCanvasConfig.h"
 
-#pragma GCC push_options
 #if DEBUG_GFXCANVAS
 #include <debug_helper_enable.h>
 #else

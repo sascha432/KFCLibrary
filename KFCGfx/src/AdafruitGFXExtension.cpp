@@ -4,11 +4,7 @@
 
 #if HAVE_KFCGFXLIB
 
-#pragma GCC push_options
-#pragma GCC optimize ("O3")
-
+// the header sets O3 for its own code after its includes
 #include "AdafruitGFXExtension.h"
-
-#pragma GCC pop_options
 
 #endif

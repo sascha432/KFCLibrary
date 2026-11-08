@@ -9,15 +9,19 @@
 
 #if DEBUG_GFXCANVAS_STATS
 
-#pragma GCC push_options
 #if DEBUG_GFXCANVAS
 #include <debug_helper_enable.h>
 #else
 #include <debug_helper_disable.h>
-#pragma GCC optimize ("O3")
 #endif
 
 #include "GFXCanvasStats.h"
+
+// O3 for the code of this file only, not for the headers above
+#pragma GCC push_options
+#if !DEBUG_GFXCANVAS
+#pragma GCC optimize ("O3")
+#endif
 
 namespace GFXCanvas {
 
