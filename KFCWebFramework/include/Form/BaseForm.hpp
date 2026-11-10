@@ -102,10 +102,9 @@ Validator::BaseValidator *Form::BaseForm::_validatorFind(Validator::BaseValidato
 __KFC_FORMS_INLINE_METHOD__
 Validator::BaseValidator *Form::BaseForm::_validatorFindNext(Validator::BaseValidator *iterator, Field::BaseField *field)
 {
-    Validator::BaseValidator::next(iterator, [field](const Validator::BaseValidator &validator) {
+    return Validator::BaseValidator::next(iterator, [field](const Validator::BaseValidator &validator) {
         return validator == field;
     });
-    return nullptr;
 }
 
 
