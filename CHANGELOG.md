@@ -2,6 +2,9 @@
 
 ## Version 0.1.6
 
+- `MillisTimer` stores the start time and an `int32_t` delay (negative = inactive) and compares the elapsed time. The end time version missed a timeout that was checked after the `millis()` overflow and waited another 49.7 days
+- Scheduler: the runtime limit of a run and `DebugContext::pause()` use the elapsed time instead of `millis()` + limit
+
 - KFCWebBuilder rewritten in Python (`kfc_webbuilder`, YAML config, tools auto-installed, zopfli compression), the PHP version was removed
 - Updated OpenWeatherMap API to OneCall API 3.0
 - Fixed memory leak in KFCConfiguration

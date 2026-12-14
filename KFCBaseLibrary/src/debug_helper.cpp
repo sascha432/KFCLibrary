@@ -314,11 +314,10 @@ void DebugContext::pause(uint32_t timeout)
     while (Serial.available()) {
         Serial.read();
     }
-    if (timeout != ~0U) {
-        timeout += millis();
-    }
+    // ~0U waits until # is pressed. the elapsed time works across the millis() overflow
+    uint32_t start = millis();
     DEBUG_OUTPUT.println(F("\n\nProgram execution paused, press # to continue...\n"));
-    while(millis() <= timeout) {
+    while(timeout == ~0U || millis() - start <= timeout) {
         if (Serial.available() && Serial.read() == '#') {
             break;
         }

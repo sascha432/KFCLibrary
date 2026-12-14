@@ -236,11 +236,11 @@ void Scheduler::_run()
     // any events scheduled?
     if (_hasEvent != PriorityType::NONE) {
         uint32_t start = millis();
-        uint32_t timeout = start + _runtimeLimit; // time limit for PriorityType::NORMAL and below
         for (int i = 0; i < _size; i++) {
             auto timer = _timers[i];
             if (timer) {
-                if (timer->_priority <= PriorityType::NORMAL && millis() > timeout) {
+                // time limit for PriorityType::NORMAL and below. the elapsed time works across the millis() overflow
+                if (timer->_priority <= PriorityType::NORMAL && millis() - start > _runtimeLimit) {
                     __LDBG_printf(_VT100(bold_red) "runtime limit=%u exceeded=%u" _VT100(reset), _runtimeLimit, millis() - start);
                     break;
                 }

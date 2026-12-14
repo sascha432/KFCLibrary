@@ -6,12 +6,16 @@
 
 #include <Arduino_compat.h>
 
-// provides a timer based on millis that doesn't suffer from unsigned long overflow and doesn't use 64bit counters
+// provides a timer based on millis that doesn't suffer from unsigned long overflow and doesn't use 64bit counters.
+// it stores the start time and compares the elapsed time (unsigned difference) with the delay, which works across the
+// millis() overflow. an end time compared with millis() missed the timeout when it was checked after the overflow
 
 class MillisTimer {
 public:
+    static constexpr uint32_t kMaxDelay = 0x7fffffffU;
+
     MillisTimer();
-    // max. 1 billion milliseconds
+    // max. kMaxDelay milliseconds (24.8 days), a longer delay is clamped
     MillisTimer(uint32_t delay);
 
     void set(uint32_t delay);
@@ -21,97 +25,91 @@ public:
     bool reached(bool reset = false);
     void restart();
 
+    // 0 if the timer is not active
     uint32_t getTimeLeft() const;
 
-    inline uint32_t getDelay() const {
-        return _delay;
-    }
+    // the delay of the last set(), also after the timer has been disabled
+    uint32_t getDelay() const;
 
 private:
-    union __attribute__packed__ {
-        struct __attribute__packed__ {
-            uint32_t _endTime;
-            uint32_t _delay : 30;
-            uint32_t _active : 1;
-            uint32_t _overflow : 1;
-        };
-        uint32_t _raw[2];
-    };
+    uint32_t _start;    // millis() of the last set()
+    int32_t _delay;     // >= 0 active, < 0 inactive and ~_delay is the delay
 };
 
 static_assert(sizeof(MillisTimer) == sizeof(uint32_t) * 2, "something went wrong");
 
-inline MillisTimer::MillisTimer() : _raw{}
+inline MillisTimer::MillisTimer() :
+    _start(0),
+    _delay(~0)
 {
 }
 
-inline MillisTimer::MillisTimer(uint32_t delay)
+inline MillisTimer::MillisTimer(uint32_t delay) :
+    _start(0),
+    _delay(~0)
 {
     set(delay);
 }
 
 inline bool MillisTimer::isActive() const
 {
-    return _active;
+    return _delay >= 0;
+}
+
+inline uint32_t MillisTimer::getDelay() const
+{
+    return static_cast<uint32_t>(_delay >= 0 ? _delay : ~_delay);
 }
 
 inline void MillisTimer::disable()
 {
-    _active = false;
+    if (_delay >= 0) {
+        _delay = ~_delay;
+    }
 }
 
 inline void MillisTimer::set(uint32_t delay)
 {
-    uint32_t ms = millis();
-    _endTime = ms + delay;
-    _overflow = ms > _endTime;
-    if (_overflow) {
-        _endTime += 0x7fffffffU;
-    }
-    _active = true;
-    _delay = delay;
+    _start = millis();
+    _delay = static_cast<int32_t>(delay > kMaxDelay ? kMaxDelay : delay);
 }
 
 inline uint32_t MillisTimer::getTimeLeft() const
 {
-    uint32_t ms = millis();
-    if (_overflow) {
-        ms += 0x7fffffffU;
+    if (_delay < 0) {
+        return 0;
     }
-    if (ms < _endTime) {
-        return _endTime - ms;
+    uint32_t elapsed = millis() - _start;
+    uint32_t delay = static_cast<uint32_t>(_delay);
+    if (elapsed < delay) {
+        return delay - elapsed;
     }
     return 0;
 }
 
 inline int32_t MillisTimer::get() const
 {
-    if (!_active) {
+    if (_delay < 0) {
         return -1;
     }
-    return getTimeLeft();
+    return static_cast<int32_t>(getTimeLeft());
 }
 
 inline bool MillisTimer::reached(bool reset)
 {
-    if (_active)  {
-        uint32_t ms = millis();
-        if (_overflow) {
-            ms += 0x7fffffffU;
+    if (_delay >= 0 && millis() - _start >= static_cast<uint32_t>(_delay)) {
+        if (reset) {
+            set(static_cast<uint32_t>(_delay));
         }
-        if (ms >= _endTime) {
-            if (reset) {
-                set(_delay);
-            } else {
-                _active = false;
-            }
-            return true;
+        else {
+            disable();
         }
+        return true;
     }
     return false;
 }
 
 inline void MillisTimer::restart()
 {
-    set(_delay);
+    set(getDelay());
 }
